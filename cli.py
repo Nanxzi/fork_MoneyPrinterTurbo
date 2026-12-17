@@ -242,6 +242,37 @@ def _useapi_image_needs_confirmation() -> bool:
     return useapi.image_requires_confirmation()
 
 
+def _require_useapi_audio_confirmation(
+    params: VideoParams, *, stop_at: str, confirmed: bool
+) -> None:
+    """Refuse paid useapi.net voices and music until the charge is confirmed.
+
+    This needs the final task parameters: the voice can come from the saved
+    WebUI settings instead of the command line. Only audio that the requested
+    stage really generates counts.
+    """
+    if confirmed or stop_at in {"script", "terms"}:
+        return
+    from app.services import useapi_audio_billing as billing
+    from app.services.useapi_music import UseAPIMusicAccessError, model_choice
+
+    paid = []
+    if not (params.custom_audio_file or "").strip() and (
+        billing.voice_requires_confirmation(params.voice_name)
+    ):
+        paid.append(f"{billing.VOICE_LABELS[billing.voice_provider(params.voice_name)]} voices")
+    if stop_at == "video" and billing.uses_music(params):
+        try:
+            if billing.music_requires_confirmation():
+                paid.append(f"background music ({model_choice()})")
+        except UseAPIMusicAccessError as exc:
+            raise ValueError(str(exc)) from exc
+    if paid:
+        raise ValueError(
+            "--confirm-useapi-charge is required for useapi.net " + " and ".join(paid)
+        )
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     command = "mpt cli" if __name__ == "app.cli" else "uv run python cli.py"
     parser = argparse.ArgumentParser(
@@ -400,6 +431,10 @@ Batch manifests:
         help="confirm paid Modelflare video generation for materials or video output",
     )
     material_group.add_argument(
+        "--confirm-yir-charge", action="store_true",
+        help="confirm paid Yir video generation for materials or video output",
+    )
+    material_group.add_argument(
         "--confirm-hiapi-charge", action="store_true",
         help="confirm paid HiAPI video generation for materials or video output",
     )
@@ -431,10 +466,13 @@ Batch manifests:
         "--confirm-useapi-charge",
         action="store_true",
         help=(
-            "confirm that useapi.net videos and Kling images spend credits on "
-            "your own Google AI plan, Kling AI account or Dreamina account; "
-            "required with --video-source useapi, and with useapi_image when "
-            "useapi_image_model is a Kling model, for materials or video output"
+            "confirm that useapi.net videos, Kling images, voices and background "
+            "music spend credits on your own connected accounts; required with "
+            "--video-source useapi, and with useapi_image when "
+            "useapi_image_model is a Kling model, for materials or video output; "
+            "with useapi-vids:, useapi-minimax: and useapi-mureka: voices when "
+            "speech is generated; and with --bgm-type useapi for video output, "
+            "except the free acemusic:ace-step-1.5-xl model"
         ),
     )
 
@@ -859,6 +897,9 @@ Batch manifests:
     if (not args.batch_file and args.video_source == "modelflare"
             and stage_requires_materials and not args.confirm_modelflare_charge):
         parser.error("--confirm-modelflare-charge is required with --video-source modelflare")
+    if (not args.batch_file and args.video_source == "yir"
+            and stage_requires_materials and not args.confirm_yir_charge):
+        parser.error("--confirm-yir-charge is required with --video-source yir")
     if (not args.batch_file and args.video_source == "hiapi"
             and stage_requires_materials and not args.confirm_hiapi_charge):
         parser.error("--confirm-hiapi-charge is required with --video-source hiapi")
@@ -1272,6 +1313,7 @@ def _validate_batch_task_params(
     muapi_charge_confirmed: bool,
     infistar_charge_confirmed: bool = False,
     modelflare_charge_confirmed: bool = False,
+    yir_charge_confirmed: bool = False,
     hiapi_charge_confirmed: bool = False,
     jalapeno_charge_confirmed: bool = False,
     useapi_charge_confirmed: bool = False,
@@ -1366,6 +1408,9 @@ def _validate_batch_task_params(
         raise ValueError(
             "--confirm-useapi-charge is required for useapi.net Kling images"
         )
+    _require_useapi_audio_confirmation(
+        params, stop_at=stop_at, confirmed=useapi_charge_confirmed
+    )
 
     if (params.video_source == "infistar" and stop_at in {"materials", "video"}
             and not infistar_charge_confirmed):
@@ -1373,6 +1418,9 @@ def _validate_batch_task_params(
     if (params.video_source == "modelflare" and stop_at in {"materials", "video"}
             and not modelflare_charge_confirmed):
         raise ValueError("--confirm-modelflare-charge is required for Modelflare video generation")
+    if (params.video_source == "yir" and stop_at in {"materials", "video"}
+            and not yir_charge_confirmed):
+        raise ValueError("--confirm-yir-charge is required for Yir video generation")
     if (params.video_source == "hiapi" and stop_at in {"materials", "video"}
             and not hiapi_charge_confirmed):
         raise ValueError("--confirm-hiapi-charge is required for HiAPI video generation")
@@ -1507,6 +1555,7 @@ def _build_batch_tasks(args: argparse.Namespace) -> list[VideoParams]:
                 muapi_charge_confirmed=args.confirm_muapi_charge,
                 infistar_charge_confirmed=args.confirm_infistar_charge,
                 modelflare_charge_confirmed=args.confirm_modelflare_charge,
+                yir_charge_confirmed=args.confirm_yir_charge,
                 hiapi_charge_confirmed=args.confirm_hiapi_charge,
                 jalapeno_charge_confirmed=args.confirm_jalapeno_charge,
                 useapi_charge_confirmed=args.confirm_useapi_charge,
@@ -1884,6 +1933,9 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
 
     try:
         params = build_video_params(args)
+        _require_useapi_audio_confirmation(
+            params, stop_at=args.stop_at, confirmed=args.confirm_useapi_charge
+        )
         prepare_cli_files(params, stop_at=args.stop_at)
     except (ValueError, OSError) as exc:
         logger.error(f"invalid CLI input: {exc}")

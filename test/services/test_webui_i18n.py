@@ -214,6 +214,8 @@ ENGLISH_FALLBACK_KEYS = frozenset(
         "llm_provider_label.kunavo",
         "llm_provider_label.ruapi",
         "llm_provider_label.infer",
+        "llm_provider_label.fluence",
+        "llm_provider_label.atlara",
         "llm_provider_label.shengsuanyun",
         "llm_provider_label.infistar",
         "llm_provider_label.apinebula",
@@ -221,6 +223,7 @@ ENGLISH_FALLBACK_KEYS = frozenset(
         "llm_provider_label.jalapeno",
         "llm_provider_label.modelflare",
         "llm_provider_label.hiapi",
+        "llm_provider_label.88api",
         "HiAPI AI Video",
         "HiAPI Video API Key",
         "HiAPI Video Key Help",
@@ -230,6 +233,16 @@ ENGLISH_FALLBACK_KEYS = frozenset(
         "Confirm HiAPI Charge Required",
         "HiAPI video generation requires an API key",
         "Unsupported HiAPI text-to-video model",
+        "Yir AI Video",
+        "Yir API Key",
+        "Yir API Key Help",
+        "Yir Video Model",
+        "Yir Video Specification",
+        "Yir Video Billing Notice",
+        "Confirm Yir Charge",
+        "Confirm Yir Charge Required",
+        "Yir video generation requires an API key",
+        "Unsupported Yir text-to-video model",
         "Square",
         "llm_provider_label.modelgo",
         "Jalapeno Cloud AI Video",
@@ -594,6 +607,19 @@ class TestWebuiI18n(unittest.TestCase):
             with self.subTest(locale=locale):
                 label = _load_translation(locale)["Metaso MiniMax API Key"]
                 self.assertEqual(_markdown_urls(label), {expected_url})
+
+    def test_88api_setup_uses_signup_referral_link(self):
+        from webui.settings.llm import get_llm_provider_tips
+
+        for locale in ("zh", "en"):
+            with self.subTest(locale=locale):
+                tips = get_llm_provider_tips(
+                    "88api",
+                    locales={locale: {"Translation": _load_translation(locale)}},
+                    ui_language=locale,
+                )
+                self.assertEqual(_markdown_urls(tips), {"https://88api.net/sign-up?aff=M69i"})
+                self.assertIn("https://api.88api.net/v1", tips)
 
     def test_hiapi_help_links_keep_tracking_and_model_filters(self):
         from app.services import hiapi_video
