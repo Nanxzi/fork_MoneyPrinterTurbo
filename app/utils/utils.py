@@ -314,12 +314,25 @@ _TITLE_BEFORE_NAME = re.compile(r"(?<!\w)(?:Mr|Mrs|Ms|Dr|Prof|Mt)$")
 # "a fast language, e.g. Rust" and "a cool room, i.e. below 20 degrees". "etc.", "a.m." and
 # "U.S." are left out: they can end a sentence.
 _ABBREVIATION_INSIDE_SENTENCE = re.compile(r"(?<![\w.])(?:vs|e\.g|i\.e)$", re.IGNORECASE)
+# Abbreviations that can end a sentence, as in "She moved to the U.S. He stayed." and
+# "We open at 9 a.m. Come early." Before a lowercase word they cannot end one:
+# "The U.S. economy grew", "9 a.m. sharp" and "pens, etc. and notebooks" are one sentence.
+_ABBREVIATION_BEFORE_LOWERCASE = re.compile(
+    r"(?<![\w.])(?:etc|a\.m|p\.m|U\.S|U\.K|U\.N|E\.U)$", re.IGNORECASE
+)
 # Abbreviations that stand before a number, as in "the No. 1 seller", "Fig. 3",
 # "Vol. 2", "pp. 10" and the date "Jan. 5, 2026". They only count before a
 # digit, and apart from "pp." only capitalised, so a sentence can still end
 # with "He said no. 5 people had already left." or "It happened in Jan. Snow fell."
 _ABBREVIATION_BEFORE_NUMBER = re.compile(
     r"(?<!\w)(?:No|Fig|Vol|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec|pp)$"
+)
+# Two or more initials before a name, as in "J. K. Rowling" and "George R. R. Martin". One
+# initial counts only at the start of a line, as in "J. Robert Oppenheimer": elsewhere a letter
+# can end a sentence, as in "This is plan B. We go now."
+_INITIALS_BEFORE_NAME = re.compile(
+    r"(?:^[^\S\n]*(?:[^\W\d_]\.[^\S\n])+|(?<![\w.])(?:[^\W\d_]\.[^\S\n]){2,})(?=[^\W\d_])",
+    re.MULTILINE,
 )
 # The number of a list item at the start of a line, as in "1. Drink water", "2.多喝水" and
 # "3、早点睡". "3. 2. 1. Go" counts down, and "1.5 litres" is a decimal: neither is a list.
@@ -338,6 +351,17 @@ _BOTH_WAYS_QUOTE_MARKS = "«»“‘"
 _TRACKED_QUOTE_MARKS = frozenset(_QUOTE_OPENERS) | frozenset(_QUOTE_OPENERS.values())
 _SPACES_BEFORE_GUILLEMET = " \u00a0\u202f"
 _SINGLE_CHARACTER_PUNCTUATIONS = frozenset(p for p in const.PUNCTUATIONS if len(p) == 1)
+
+
+def _find_initial_dots(s):
+    """Return the positions of the dots after initials that stand before a name."""
+    return {
+        index
+        for match in _INITIALS_BEFORE_NAME.finditer(s)
+        if all(c.isupper() for c in match.group() + s[match.end()] if c.isalpha())
+        for index in range(match.start(), match.end())
+        if s[index] == "."
+    }
 
 
 def _is_word_character(char):
@@ -414,6 +438,7 @@ def split_string_by_punctuations(s, *, split_thai_and_lao_sentences=True):
     # stop split into several lines. A line break ends them.
     open_quotes = {}
     list_number_marks = {match.end() - 1 for match in _LIST_ITEM_NUMBER.finditer(s)}
+    initial_dots = _find_initial_dots(s)
     for i in range(len(s)):
         if i < skip_until:
             continue
@@ -463,6 +488,12 @@ def split_string_by_punctuations(s, *, split_thai_and_lao_sentences=True):
             txt += char
             continue
 
+        if i in initial_dots:
+            # "J. K. Rowling" stays in one line: a line break after each initial showed "J" and
+            # "K" alone as subtitles for a fraction of a second.
+            txt += char
+            continue
+
         if char == "." and next_char == " " and _TITLE_BEFORE_NAME.search(txt):
             # "Dr. Smith" and "Mt. Everest" stay in one line: the dot of a title before a name
             # ends no sentence, and a line break there showed "Dr" or "Mt" alone as a subtitle.
@@ -478,11 +509,23 @@ def split_string_by_punctuations(s, *, split_thai_and_lao_sentences=True):
         if (
             char == "."
             and next_char == " "
-            and s[i + 2 : i + 3].isdigit()
+           and s[i + 2 : i + 3].isdigit()
             and _ABBREVIATION_BEFORE_NUMBER.search(txt)
         ):
             # "No. 1", "Fig. 3" and "Jan. 5" stay in one line: a line break
             # there showed "No", "Fig" or "Jan" alone as a subtitle.
+            txt += char
+            continue
+
+        if (
+             char == "."
+             and next_char == " "
+             and s[i + 2 : i + 3].islower()
+            and _ABBREVIATION_BEFORE_LOWERCASE.search(txt)
+        ):
+            # "The U.S. economy grew" and "9 a.m. sharp" stay in one line: a lowercase
+            # word after the abbreviation means the sentence has not ended, and a line
+            # break there showed "The U.S" alone as a subtitle.
             txt += char
             continue
 
