@@ -67,6 +67,8 @@ from app.providers.llm.definitions import (
     gutsverse,
     aigrow,
     bullmodel,
+    scenepond,
+    haryai,
     ollama,
     rapid_mlx,
     claude_code,
@@ -84,37 +86,44 @@ api88 = import_module("app.providers.llm.definitions.88api")
 DEFAULT_LLM_PROVIDER_ID = "moonshot"
 
 
+# 常用分组只影响展示，聚合平台仍按 gateway 注册。
+_FEATURED_GATEWAYS = (
+    apimart.PROVIDER,
+    modelgo.PROVIDER,
+    modelflare.PROVIDER,
+    jalapeno.PROVIDER,
+    hiapi.PROVIDER,
+    api88.PROVIDER,
+    a6api.PROVIDER,
+)
+FEATURED_LLM_GATEWAY_IDS = frozenset(provider.provider_id for provider in _FEATURED_GATEWAYS)
+
+
 # Order is the product's WebUI order. Add a provider module and explicitly register it.
 _PROVIDER_ENTRIES = (
     # 推荐 Provider
     (moonshot.PROVIDER, "official"),
     (kimi_code.PROVIDER, "account"),
-    # 主流模型原厂与云厂商
+    # 常用 API
     (openai.PROVIDER, "official"),
     (openai_codex.PROVIDER, "account"),
     (openai_chatgpt.PROVIDER, "account"),
     (anthropic.PROVIDER, "official"),
     (gemini.PROVIDER, "official"),
     (shengsuanyun.PROVIDER, "official"),
+    (volcengine.PROVIDER, "official"),
+    *((provider, "gateway") for provider in _FEATURED_GATEWAYS),
     (muse_spark.PROVIDER, "official"),
     (deepseek.PROVIDER, "official"),
     (qwen.PROVIDER, "official"),
     (azure.PROVIDER, "official"),
-    (volcengine.PROVIDER, "official"),
     (grok.PROVIDER, "official"),
     (minimax.PROVIDER, "official"),
     (mimo.PROVIDER, "official"),
     # 聚合与统一接入平台
-    (hiapi.PROVIDER, "gateway"),
-    (api88.PROVIDER, "gateway"),
-    (a6api.PROVIDER, "gateway"),
     (apixo.PROVIDER, "gateway"),
     (apinebula.PROVIDER, "gateway"),
-    (jalapeno.PROVIDER, "gateway"),
-    (modelflare.PROVIDER, "gateway"),
-    (modelgo.PROVIDER, "gateway"),
     (infistar.PROVIDER, "gateway"),
-    (apimart.PROVIDER, "gateway"),
     (cloudflare.PROVIDER, "gateway"),
     (modelscope.PROVIDER, "gateway"),
     (aihubmix.PROVIDER, "gateway"),
@@ -154,6 +163,8 @@ _PROVIDER_ENTRIES = (
     (gutsverse.PROVIDER, "gateway"),
     (aigrow.PROVIDER, "gateway"),
     (bullmodel.PROVIDER, "gateway"),
+    (scenepond.PROVIDER, "gateway"),
+    (haryai.PROVIDER, "gateway"),
     # 本地部署与通用网关
     (ollama.PROVIDER, "local"),
     (rapid_mlx.PROVIDER, "local"),
