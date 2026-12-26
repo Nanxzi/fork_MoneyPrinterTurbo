@@ -451,6 +451,10 @@ Batch manifests:
         help="confirm paid HiAPI video generation for materials or video output",
     )
     material_group.add_argument(
+        "--confirm-hotapi-charge", action="store_true",
+        help="confirm paid HotAPI video generation for materials or video output",
+    )
+    material_group.add_argument(
         "--confirm-ofox-charge",
         action="store_true",
         help=(
@@ -485,6 +489,17 @@ Batch manifests:
             "with useapi-vids:, useapi-minimax: and useapi-mureka: voices when "
             "speech is generated; and with --bgm-type useapi for video output, "
             "except the free acemusic:ace-step-1.5-xl model"
+        ),
+    )
+
+    material_group.add_argument(
+        "--confirm-clipcloud-charge",
+        action="store_true",
+        help=(
+            "confirm that ClipCloud images can be paid from your ClipCloud "
+            "balance; by default the balance is used before the key's daily "
+            "free images; required with "
+            "--video-source clipcloud_image for materials or video output"
         ),
     )
 
@@ -575,7 +590,7 @@ Batch manifests:
             "instead, unless this option is given. "
             "Use 'no-voice' for silent output. Provider-specific identifiers "
             "use prefixes such as gemini:, mimo:, elevenlabs:, chatterbox:, "
-            "kokoro:, voxcpm:, useapi-kling: (Kling TTS through useapi.net, "
+            "kokoro:, voxcpm:, aniwaffle:, useapi-kling: (Kling TTS through useapi.net, "
             "useapi-kling:<speakerId>), useapi-vids: (Google Vids voices "
             "through useapi.net, for example useapi-vids:Holt), "
             "useapi-minimax: (MiniMax voices on your Hailuo/MiniMax account "
@@ -902,6 +917,16 @@ Batch manifests:
             "--confirm-useapi-charge is required with --video-source "
             "useapi_image when useapi_image_model is a Kling model"
         )
+    if (
+        not args.batch_file
+        and args.video_source == "clipcloud_image"
+        and stage_requires_materials
+        and not args.confirm_clipcloud_charge
+    ):
+        parser.error(
+            "--confirm-clipcloud-charge is required with --video-source "
+            "clipcloud_image"
+        )
 
     if (not args.batch_file and args.video_source == "infistar"
             and stage_requires_materials and not args.confirm_infistar_charge):
@@ -924,6 +949,9 @@ Batch manifests:
     if (not args.batch_file and args.video_source == "hiapi"
             and stage_requires_materials and not args.confirm_hiapi_charge):
         parser.error("--confirm-hiapi-charge is required with --video-source hiapi")
+    if (not args.batch_file and args.video_source == "hotapi"
+            and stage_requires_materials and not args.confirm_hotapi_charge):
+        parser.error("--confirm-hotapi-charge is required with --video-source hotapi")
     if (not args.batch_file and args.video_source == "jalapeno"
             and stage_requires_materials and not args.confirm_jalapeno_charge):
         parser.error("--confirm-jalapeno-charge is required with --video-source jalapeno")
@@ -1339,8 +1367,10 @@ def _validate_batch_task_params(
     martllm_charge_confirmed: bool = False,
     imagineart_charge_confirmed: bool = False,
     hiapi_charge_confirmed: bool = False,
+    hotapi_charge_confirmed: bool = False,
     jalapeno_charge_confirmed: bool = False,
     useapi_charge_confirmed: bool = False,
+    clipcloud_charge_confirmed: bool = False,
     aigei_charge_confirmed: bool = False,
 ) -> None:
     if not params.video_subject.strip() and not params.video_script.strip():
@@ -1432,6 +1462,14 @@ def _validate_batch_task_params(
         raise ValueError(
             "--confirm-useapi-charge is required for useapi.net Kling images"
         )
+    if (
+        params.video_source == "clipcloud_image"
+        and stop_at in {"materials", "video"}
+        and not clipcloud_charge_confirmed
+    ):
+        raise ValueError(
+            "--confirm-clipcloud-charge is required for ClipCloud images"
+        )
     _require_useapi_audio_confirmation(
         params, stop_at=stop_at, confirmed=useapi_charge_confirmed
     )
@@ -1459,6 +1497,9 @@ def _validate_batch_task_params(
     if (params.video_source == "hiapi" and stop_at in {"materials", "video"}
             and not hiapi_charge_confirmed):
         raise ValueError("--confirm-hiapi-charge is required for HiAPI video generation")
+    if (params.video_source == "hotapi" and stop_at in {"materials", "video"}
+            and not hotapi_charge_confirmed):
+        raise ValueError("--confirm-hotapi-charge is required for HotAPI video generation")
     if (params.video_source == "jalapeno" and stop_at in {"materials", "video"}
             and not jalapeno_charge_confirmed):
         raise ValueError("--confirm-jalapeno-charge is required for Jalapeno Cloud video generation")
@@ -1595,8 +1636,10 @@ def _build_batch_tasks(args: argparse.Namespace) -> list[VideoParams]:
                 martllm_charge_confirmed=args.confirm_martllm_charge,
                 imagineart_charge_confirmed=args.confirm_imagineart_charge,
                 hiapi_charge_confirmed=args.confirm_hiapi_charge,
+                hotapi_charge_confirmed=args.confirm_hotapi_charge,
                 jalapeno_charge_confirmed=args.confirm_jalapeno_charge,
                 useapi_charge_confirmed=args.confirm_useapi_charge,
+                clipcloud_charge_confirmed=args.confirm_clipcloud_charge,
                 aigei_charge_confirmed=args.confirm_aigei_charge,
             )
         except (TypeError, ValueError) as exc:

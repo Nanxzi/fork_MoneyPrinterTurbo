@@ -43,6 +43,7 @@ SUPPORTED_SOURCES = {
     "infistar",
     "modelflare",
     "hiapi",
+    "hotapi",
     "jalapeno",
     "yir",
     "imagineart",
@@ -51,6 +52,7 @@ SUPPORTED_SOURCES = {
     "openai_image",
     "codex_image",
     "useapi_image",
+    "clipcloud_image",
     "local",
 }
 VOLCENGINE_ARK_API_KEY_URL = (
@@ -70,9 +72,11 @@ USEAPI_BGM_TYPES = {"useapi"}
 # Kling text-to-speech and ACE-Step v1.5 XL spend no credits on any plan.
 USEAPI_FREE_VOICE_PREFIXES = ("useapi-kling:",)
 USEAPI_FREE_MUSIC_MODELS = {"acemusic:ace-step-1.5-xl"}
+CLIPCLOUD_API_KEY_URL = "https://clipcloud.cliplabs.top/panel/"
 INFISTAR_VIDEO_API_KEY_URL = "https://infistar.cc/keys"
 MODELFLARE_VIDEO_API_KEY_URL = "https://modelflare.dev/sign-up?utm_source=github&utm_campaign=moneyprinterturbo"
 HIAPI_DOCS_URL = "https://hiapi.ai/en/docs"
+HOTAPI_DOCS_URL = "https://hotapi.ai/en/docs/getting-started"
 YIR_API_KEY_URL = "https://yir.ai/console/api-keys"
 IMAGINEART_API_KEY_URL = "https://platform.imagine.art"
 JALAPENO_API_KEY_URL = "https://www.jalapeno-cloud.ai/MoneyPrinterTurbo"
@@ -94,6 +98,7 @@ RECOMMENDED_LLM_PROVIDERS = {
     "gemini": ("Google Gemini", "https://aistudio.google.com/app/apikey"),
     "deepseek": ("DeepSeek", "https://platform.deepseek.com/api_keys"),
     "hiapi": ("HiAPI", HIAPI_DOCS_URL),
+    "hotapi": ("HotAPI", HOTAPI_DOCS_URL),
     "volcengine": (
         "ByteDance VolcEngine Ark / Doubao",
         "https://www.volcengine.com/activity/ai618?utm_source=MoneyPrinterTurbo",
@@ -304,9 +309,11 @@ def apply_environment_config(config_path: Path) -> None:
     ).strip()
     muapi_key = os.environ.get("MPT_MUAPI_API_KEY", "").strip()
     useapi_token = os.environ.get("MPT_USEAPI_TOKEN", "").strip()
+    clipcloud_key = os.environ.get("MPT_CLIPCLOUD_API_KEY", "").strip()
     infistar_video_key = os.environ.get("MPT_INFISTAR_VIDEO_API_KEY", "").strip()
     modelflare_video_key = os.environ.get("MPT_MODELFLARE_VIDEO_API_KEY", "").strip()
     hiapi_video_key = os.environ.get("MPT_HIAPI_VIDEO_API_KEY", "").strip()
+    hotapi_video_key = os.environ.get("MPT_HOTAPI_VIDEO_API_KEY", "").strip()
     jalapeno_video_key = os.environ.get("MPT_JALAPENO_VIDEO_API_KEY", "").strip()
     yir_key = os.environ.get("MPT_YIR_API_KEY", "").strip()
     imagineart_key = os.environ.get("MPT_IMAGINEART_API_KEY", "").strip()
@@ -322,9 +329,11 @@ def apply_environment_config(config_path: Path) -> None:
             metaso_minimax_key,
             muapi_key,
             useapi_token,
+            clipcloud_key,
             infistar_video_key,
             modelflare_video_key,
             hiapi_video_key,
+            hotapi_video_key,
             jalapeno_video_key,
             yir_key,
             imagineart_key,
@@ -370,6 +379,9 @@ def apply_environment_config(config_path: Path) -> None:
     if useapi_token:
         text = _replace_config_value(text, "useapi_api_token", useapi_token)
         changes.append("useapi_api_token")
+    if clipcloud_key:
+        text = _replace_config_value(text, "clipcloud_api_key", clipcloud_key)
+        changes.append("clipcloud_api_key")
     if infistar_video_key:
         text = _replace_config_value(text, "infistar_video_api_key", infistar_video_key)
         changes.append("infistar_video_api_key")
@@ -379,6 +391,9 @@ def apply_environment_config(config_path: Path) -> None:
     if hiapi_video_key:
         text = _replace_config_value(text, "hiapi_video_api_key", hiapi_video_key)
         changes.append("hiapi_video_api_key")
+    if hotapi_video_key:
+        text = _replace_config_value(text, "hotapi_video_api_key", hotapi_video_key)
+        changes.append("hotapi_video_api_key")
     if jalapeno_video_key:
         text = _replace_config_value(text, "jalapeno_video_api_key", jalapeno_video_key)
         changes.append("jalapeno_video_api_key")
@@ -628,6 +643,16 @@ def missing_config(config_path: Path, cli_args: list[str]) -> tuple[str, list[st
             cli_args, "--confirm-useapi-charge"
         ):
             missing.append("confirm_useapi_charge")
+    elif source == "clipcloud_image":
+        # Same order as clipcloud.get_api_key: the config key, then CLIPCLOUD_API_KEY.
+        value = (
+            _plain_config_value(text, "clipcloud_api_key").strip()
+            or os.environ.get("CLIPCLOUD_API_KEY", "").strip()
+        )
+        if not _has_configured_value(value):
+            missing.append("clipcloud_api_key")
+        if not has_cli_option(cli_args, "--confirm-clipcloud-charge"):
+            missing.append("confirm_clipcloud_charge")
     elif source == "infistar":
         # 视频凭据独立于同品牌 LLM，预检必须与 infistar_video.get_api_key 一致。
         value = (
@@ -669,6 +694,16 @@ def missing_config(config_path: Path, cli_args: list[str]) -> tuple[str, list[st
             missing.append("hiapi_video_api_key")
         if not has_cli_option(cli_args, "--confirm-hiapi-charge"):
             missing.append("confirm_hiapi_charge")
+    elif source == "hotapi":
+        value = (
+            _plain_config_value(text, "hotapi_video_api_key").strip()
+            or os.environ.get("HOTAPI_VIDEO_API_KEY", "").strip()
+            or _plain_config_value(text, "hotapi_api_key").strip()
+        )
+        if not _has_configured_value(value) and "hotapi_api_key" not in missing:
+            missing.append("hotapi_video_api_key")
+        if not has_cli_option(cli_args, "--confirm-hotapi-charge"):
+            missing.append("confirm_hotapi_charge")
     elif source == "yir":
         value = (
             _plain_config_value(text, "yir_api_key").strip()
@@ -737,9 +772,11 @@ def report_missing_config(provider: str, missing: list[str]) -> int:
             "ofox_api_key",
             "metaso_minimax_api_key",
             "muapi_api_key",
+            "clipcloud_api_key",
             "infistar_video_api_key",
             "modelflare_video_api_key",
             "hiapi_video_api_key",
+            "hotapi_video_api_key",
             "jalapeno_video_api_key",
             "yir_api_key",
             "imagineart_api_key",
@@ -816,6 +853,11 @@ def report_missing_config(provider: str, missing: list[str]) -> int:
         print("USEAPI_TOKEN_ENV=MPT_USEAPI_TOKEN")
     if "confirm_useapi_charge" in missing:
         print("USEAPI_CHARGE_CONFIRMATION_REQUIRED=--confirm-useapi-charge")
+    if "clipcloud_api_key" in missing:
+        print(f"CLIPCLOUD_API_KEY_URL={CLIPCLOUD_API_KEY_URL}")
+        print("CLIPCLOUD_API_KEY_ENV=MPT_CLIPCLOUD_API_KEY")
+    if "confirm_clipcloud_charge" in missing:
+        print("CLIPCLOUD_CHARGE_CONFIRMATION_REQUIRED=--confirm-clipcloud-charge")
     if "infistar_video_api_key" in missing:
         print(f"INFISTAR_VIDEO_API_KEY_URL={INFISTAR_VIDEO_API_KEY_URL}")
         print("INFISTAR_VIDEO_API_KEY_ENV=MPT_INFISTAR_VIDEO_API_KEY")
@@ -831,6 +873,11 @@ def report_missing_config(provider: str, missing: list[str]) -> int:
         print("HIAPI_VIDEO_API_KEY_ENV=MPT_HIAPI_VIDEO_API_KEY")
     if "confirm_hiapi_charge" in missing:
         print("HIAPI_CHARGE_CONFIRMATION_REQUIRED=--confirm-hiapi-charge")
+    if "hotapi_video_api_key" in missing:
+        print(f"HOTAPI_VIDEO_API_KEY_URL={HOTAPI_DOCS_URL}")
+        print("HOTAPI_VIDEO_API_KEY_ENV=MPT_HOTAPI_VIDEO_API_KEY")
+    if "confirm_hotapi_charge" in missing:
+        print("HOTAPI_CHARGE_CONFIRMATION_REQUIRED=--confirm-hotapi-charge")
     if "yir_api_key" in missing:
         print(f"YIR_API_KEY_URL={YIR_API_KEY_URL}")
         print("YIR_API_KEY_ENV=MPT_YIR_API_KEY")

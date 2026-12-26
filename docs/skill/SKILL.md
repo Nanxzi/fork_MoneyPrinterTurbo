@@ -114,9 +114,11 @@ MPT_OFOX_API_KEY
 MPT_METASO_MINIMAX_API_KEY
 MPT_MUAPI_API_KEY
 MPT_USEAPI_TOKEN
+MPT_CLIPCLOUD_API_KEY
 MPT_INFISTAR_VIDEO_API_KEY
 MPT_MODELFLARE_VIDEO_API_KEY
 MPT_HIAPI_VIDEO_API_KEY
+MPT_HOTAPI_VIDEO_API_KEY
 MPT_JALAPENO_VIDEO_API_KEY
 MPT_YIR_API_KEY
 MPT_IMAGINEART_API_KEY
@@ -188,6 +190,12 @@ TemPolor uses tracks of the TemPolor plan, so mention that before choosing them 
 `--video-music-prompt` longer than the chosen service and model accepts (512 to
 2000 characters) is refused before anything is requested.
 
+When `CLIPCLOUD_CHARGE_CONFIRMATION_REQUIRED` is present, explain that
+`clipcloud_image` makes one ClipCloud image per segment, and that by default
+the key's paid balance is used before its 25 free images a day. Only after the
+user explicitly confirms, rerun with `--confirm-clipcloud-charge`; never add
+this flag silently.
+
 When `INFISTAR_CHARGE_CONFIRMATION_REQUIRED` is present, explain that every
 generated Infistar clip creates a paid task. Only after the user explicitly
 confirms, rerun with `--confirm-infistar-charge`; never add this flag silently.
@@ -200,6 +208,10 @@ user confirms. A media-capable video key takes priority over the Modelflare LLM 
 For `--video-source hiapi`, use `--confirm-hiapi-charge` once the user confirms
 the generation charges. The video key falls back to `HIAPI_VIDEO_API_KEY` and
 then to the configured HiAPI LLM key. [HiAPI video models](https://hiapi.ai/en/models?type=video)
+
+For `--video-source hotapi`, use `--confirm-hotapi-charge` once the user confirms
+the generation charges. The video key falls back to `HOTAPI_VIDEO_API_KEY` and
+then to the configured HotAPI LLM key. [HotAPI video models](https://hotapi.ai/en/pricing)
 
 When `YIR_CHARGE_CONFIRMATION_REQUIRED` is present, explain that each Yir clip
 creates a paid job. Use `--confirm-yir-charge` after the user confirms. The key

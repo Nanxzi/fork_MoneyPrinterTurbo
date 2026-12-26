@@ -13,7 +13,9 @@ from app.providers.material.common import normalize_api_keys
 from app.providers.material.registry import MATERIAL_PROVIDER_REGISTRY
 from app.services import (
     aigei,
+    clipcloud,
     hiapi_video,
+    hotapi_video,
     infistar_video,
     jalapeno_video,
     modelflare_video,
@@ -128,9 +130,11 @@ def configured_material_providers(settings, groups, codex_connected=False):
             "martllm": bool(martllm_video.get_api_key(settings)),
             "imagineart": bool(imagineart_video.get_api_key(settings)),
             "hiapi": bool(hiapi_video.get_api_key(settings)),
+            "hotapi": bool(hotapi_video.get_api_key(settings)),
             "muapi": muapi.is_enabled(settings),
             "useapi": useapi.is_enabled(settings),
             "useapi_image": useapi.is_enabled(settings),
+            "clipcloud_image": clipcloud.is_enabled(settings),
             "openai_image": image.is_openai_image_enabled(settings),
             "codex_image": bool(
                 codex_connected and _text(settings.get("codex_image_model_name"))
