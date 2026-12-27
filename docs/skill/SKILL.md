@@ -122,6 +122,9 @@ MPT_HOTAPI_VIDEO_API_KEY
 MPT_JALAPENO_VIDEO_API_KEY
 MPT_YIR_API_KEY
 MPT_IMAGINEART_API_KEY
+MPT_LOOPLING_API_KEY
+MPT_STUDIOROUTER_API_KEY
+MPT_BEATAPI_VIDEO_API_KEY
 ```
 
 When `SEEDANCE_CHARGE_CONFIRMATION_REQUIRED` is present, explain that every
@@ -221,6 +224,22 @@ When `IMAGINEART_CHARGE_CONFIRMATION_REQUIRED` is present, explain that each
 ImagineArt clip creates a paid generation. Use `--confirm-imagineart-charge`
 after the user confirms. The key falls back to `IMAGINE_API_KEY`.
 [ImagineArt docs](https://platform.imagine.art/docs)
+
+When `LOOPLING_CHARGE_CONFIRMATION_REQUIRED` is present, explain that each
+loopling clip is billed. Use `--confirm-loopling-charge` after the user
+confirms. The key falls back to `LOOPLING_API_KEY`.
+[loopling models and prices](https://loopling.ai/developers)
+
+When `STUDIOROUTER_CHARGE_CONFIRMATION_REQUIRED` is present, explain that each
+Studio Router clip creates a paid job. Use `--confirm-studiorouter-charge` after
+the user confirms. The key falls back to `STUDIOROUTER_API_KEY`.
+[Studio Router video models](https://studiorouter.com/models)
+
+When `BEATAPI_CHARGE_CONFIRMATION_REQUIRED` is present, explain that each
+BeatAPI clip creates a paid task. Use `--confirm-beatapi-charge` after the user
+confirms. The video key falls back to `BEATAPI_VIDEO_API_KEY`, `BEATAPI_API_KEY`,
+and then to the configured `beatapi_api_key`.
+[BeatAPI video docs](https://beatapi.io/docs/video-api)
 
 When `JALAPENO_CHARGE_CONFIRMATION_REQUIRED` is present, explain that every
 generated Jalapeno Cloud clip creates a paid task. After the user confirms,

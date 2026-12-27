@@ -447,6 +447,18 @@ Batch manifests:
         help="confirm paid ImagineArt video generation for materials or video output",
     )
     material_group.add_argument(
+        "--confirm-loopling-charge", action="store_true",
+        help="confirm paid loopling video generation for materials or video output",
+    )
+    material_group.add_argument(
+        "--confirm-beatapi-charge", action="store_true",
+        help="confirm paid BeatAPI video generation for materials or video output",
+    )
+    material_group.add_argument(
+        "--confirm-studiorouter-charge", action="store_true",
+        help="confirm paid Studio Router video generation for materials or video output",
+    )
+    material_group.add_argument(
         "--confirm-hiapi-charge", action="store_true",
         help="confirm paid HiAPI video generation for materials or video output",
     )
@@ -946,6 +958,15 @@ Batch manifests:
     if (not args.batch_file and args.video_source == "imagineart"
             and stage_requires_materials and not args.confirm_imagineart_charge):
         parser.error("--confirm-imagineart-charge is required with --video-source imagineart")
+    if (not args.batch_file and args.video_source == "loopling"
+            and stage_requires_materials and not args.confirm_loopling_charge):
+        parser.error("--confirm-loopling-charge is required with --video-source loopling")
+    if (not args.batch_file and args.video_source == "beatapi"
+            and stage_requires_materials and not args.confirm_beatapi_charge):
+        parser.error("--confirm-beatapi-charge is required with --video-source beatapi")
+    if (not args.batch_file and args.video_source == "studiorouter"
+            and stage_requires_materials and not args.confirm_studiorouter_charge):
+        parser.error("--confirm-studiorouter-charge is required with --video-source studiorouter")
     if (not args.batch_file and args.video_source == "hiapi"
             and stage_requires_materials and not args.confirm_hiapi_charge):
         parser.error("--confirm-hiapi-charge is required with --video-source hiapi")
@@ -1366,6 +1387,9 @@ def _validate_batch_task_params(
     pixelrouter_charge_confirmed: bool = False,
     martllm_charge_confirmed: bool = False,
     imagineart_charge_confirmed: bool = False,
+    loopling_charge_confirmed: bool = False,
+    beatapi_charge_confirmed: bool = False,
+    studiorouter_charge_confirmed: bool = False,
     hiapi_charge_confirmed: bool = False,
     hotapi_charge_confirmed: bool = False,
     jalapeno_charge_confirmed: bool = False,
@@ -1493,6 +1517,19 @@ def _validate_batch_task_params(
             and not imagineart_charge_confirmed):
         raise ValueError(
             "--confirm-imagineart-charge is required for ImagineArt video generation"
+        )
+    if (params.video_source == "loopling" and stop_at in {"materials", "video"}
+            and not loopling_charge_confirmed):
+        raise ValueError("--confirm-loopling-charge is required for loopling video generation")
+    if (params.video_source == "beatapi" and stop_at in {"materials", "video"}
+            and not beatapi_charge_confirmed):
+        raise ValueError(
+            "--confirm-beatapi-charge is required for BeatAPI video generation"
+        )
+    if (params.video_source == "studiorouter" and stop_at in {"materials", "video"}
+            and not studiorouter_charge_confirmed):
+        raise ValueError(
+            "--confirm-studiorouter-charge is required for Studio Router video generation"
         )
     if (params.video_source == "hiapi" and stop_at in {"materials", "video"}
             and not hiapi_charge_confirmed):
@@ -1635,6 +1672,9 @@ def _build_batch_tasks(args: argparse.Namespace) -> list[VideoParams]:
                 pixelrouter_charge_confirmed=args.confirm_pixelrouter_charge,
                 martllm_charge_confirmed=args.confirm_martllm_charge,
                 imagineart_charge_confirmed=args.confirm_imagineart_charge,
+                loopling_charge_confirmed=args.confirm_loopling_charge,
+                beatapi_charge_confirmed=args.confirm_beatapi_charge,
+                studiorouter_charge_confirmed=args.confirm_studiorouter_charge,
                 hiapi_charge_confirmed=args.confirm_hiapi_charge,
                 hotapi_charge_confirmed=args.confirm_hotapi_charge,
                 jalapeno_charge_confirmed=args.confirm_jalapeno_charge,
@@ -1817,8 +1857,10 @@ def _validate_cli_files(
             resource_dir=utils.font_dir(),
             description="subtitle font",
         )
-        if not font_path.lower().endswith((".ttf", ".ttc")):
-            raise ValueError("subtitle font must use the .ttf or .ttc extension")
+        if not font_path.lower().endswith((".ttf", ".ttc", ".otf")):
+            raise ValueError(
+                "subtitle font must use the .ttf, .ttc or .otf extension"
+            )
         # 下游根据 resource/fonts 内的相对路径解析字体，因此保留子目录。
         params.font_name = os.path.relpath(font_path, os.path.realpath(utils.font_dir()))
 
