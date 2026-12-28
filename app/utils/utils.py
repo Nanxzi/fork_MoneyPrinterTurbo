@@ -310,9 +310,11 @@ _THAI_OR_LAO_SENTENCE_SPACE = re.compile(
 _ABBREVIATION_SPACE = re.compile(r"[ \t\u00a0\u202f]+")
 # Titles that stand before a name, as in "Mr. Smith", "Dr. Walker" and "Mt. Everest". "St." and
 # "Jr." are left out: they can end a sentence, as in "Our shop is on Main St. We open at 9."
-# The second row is Portuguese and Spanish, as in "a Dra. Ana", "la Srta. López" and "Sto. Antônio".
+# The second row has ranks and offices, as in "Gen. Patton" and "Sen. Warren".
+# The third row is Portuguese and Spanish, as in "a Dra. Ana", "la Srta. López" and "Sto. Antônio".
 _TITLE_BEFORE_NAME = re.compile(
     r"(?<!\w)(?:Mr|Mrs|Ms|Dr|Prof|Mt"
+    r"|Gen|Lt|Col|Maj|Capt|Sgt|Adm|Sen|Gov|Rep|Rev"
     r"|Srs|Sres|Sra|Sras|Srta|Srtas|Dra|Dras|Profa|Profas|Sta|Sto|Dña)$"
 )
 # "Sr." is a title before a name in Portuguese and Spanish, as in "O Sr. Silva" and "El Sr.
@@ -325,6 +327,11 @@ _PORTUGUESE_OR_SPANISH_ABBREVIATION = re.compile(
     r"[\"'“‘«(¿¡]*(?P<sr>Sr\.)(?=[ \u00a0\u202f])"
     r"|(?<![\w.])(?P<example>[Pp]\.[ \u00a0\u202f]?e[xj]\.)(?=[ \u00a0\u202f])",
     re.MULTILINE,
+)
+# Russian "т. е." ("i.e.") and "т. к." ("because") have more after them. "и т. д." and "и т. п."
+# ("etc.") can end a sentence, so only their first dot is inside one.
+_RUSSIAN_ABBREVIATION = re.compile(
+    r"(?<![\w.])[Тт]\.(?:[ \u00a0\u202f](?:[ек]\.(?=[ \u00a0\u202f])|(?=[дп]\.)))"
 )
 # Abbreviations that always have more of their sentence after them, as in "Python vs. Go",
 # "a fast language, e.g. Rust" and "a cool room, i.e. below 20 degrees". "etc.", "a.m." and
@@ -339,12 +346,15 @@ _ABBREVIATION_BEFORE_LOWERCASE = re.compile(
     r"(?<![\w.])(?:(?:[^\W\d_]{1,2}\.)+[^\W\d_]{1,2}|etc|approx|Inc|Ltd|Corp|Co|Jr|Sr)$",
     re.IGNORECASE,
 )
+# What joins such an abbreviation to the rest of its word, as in "U.S.-based", "U.S.–China",
+# "9 a.m.-5 p.m." and "the U.S.'s economy".
+_ABBREVIATION_SUFFIX = re.compile(r"[-‐‑–'’](?=\w)")
 # Abbreviations that stand before a number, as in "the No. 1 seller", "Fig. 3",
-# "Vol. 2", "pp. 10" and the date "Jan. 5, 2026". They only count before a
-# digit, and apart from "pp." only capitalised, so a sentence can still end
+# "Vol. 2", "p. 10", "approx. 50" and the date "Jan. 5, 2026". They only count before a
+# digit, and apart from "p.", "pp." and "approx." only capitalised, so a sentence can still end
 # with "He said no. 5 people had already left." or "It happened in Jan. Snow fell."
 _ABBREVIATION_BEFORE_NUMBER = re.compile(
-    r"(?<!\w)(?:No|Fig|Vol|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec|pp)$"
+    r"(?<!\w)(?:Nos?|Fig|Vol|Ch|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec|pp?|[Aa]pprox)$"
 )
 # Two or more initials before a name, as in "J. K. Rowling" and "George R. R. Martin". One
 # initial counts only at the start of a line, as in "J. Robert Oppenheimer": elsewhere a letter
@@ -358,6 +368,9 @@ _INITIALS_BEFORE_NAME = re.compile(
 _LIST_ITEM_NUMBER = re.compile(
     r"^[^\S\n]*\d{1,2}(?:\.(?!\d)|、)(?=[^\S\n]*(?!\d{1,2}[.、]\D)\S)", re.MULTILINE
 )
+# A name that ends in a digit, as in "Web3.js" and "mp3.com". A plain number, as in "42.", can
+# end a sentence.
+_NAME_WITH_DIGIT = re.compile(r"[A-Za-z][A-Za-z0-9-]*[0-9]$")
 # The dot of a decimal without a leading zero, as in ".5 kg", "$.99" and "(-.75 percent)". In
 # "Sales rose 50%.2025 was better" the dot ends the sentence.
 _LEADING_DECIMAL_DOT = re.compile(
@@ -394,6 +407,16 @@ def _find_portuguese_or_spanish_dots(s):
         index
         for match in _PORTUGUESE_OR_SPANISH_ABBREVIATION.finditer(s)
         for index in range(*match.span("sr" if match["sr"] else "example"))
+        if s[index] == "."
+    }
+
+
+def _find_russian_dots(s):
+    """Return the positions of the dots inside "т. е.", "т. к.", "т. д." and "т. п."."""
+    return {
+        index
+        for match in _RUSSIAN_ABBREVIATION.finditer(s)
+        for index in range(*match.span())
         if s[index] == "."
     }
 
@@ -474,6 +497,7 @@ def split_string_by_punctuations(s, *, split_thai_and_lao_sentences=True):
     list_number_marks = {match.end() - 1 for match in _LIST_ITEM_NUMBER.finditer(s)}
     initial_dots = _find_initial_dots(s)
     portuguese_or_spanish_dots = _find_portuguese_or_spanish_dots(s)
+    russian_dots = _find_russian_dots(s)
     leading_decimal_dots = {match.end() - 1 for match in _LEADING_DECIMAL_DOT.finditer(s)}
     for i in range(len(s)):
         if i < skip_until:
@@ -518,6 +542,16 @@ def split_string_by_punctuations(s, *, split_thai_and_lao_sentences=True):
             txt += char
             continue
 
+        if (
+            char == "."
+            and next_char.isascii()
+            and next_char.islower()
+            and _NAME_WITH_DIGIT.search(txt)
+        ):
+            # "Web3.js" is one name like "Vue.js": a line break there showed "js" on the next line.
+            txt += char
+            continue
+
         if i in list_number_marks:
             # "1. Drink water" stays in one line: a line break there showed "1" alone as a
             # subtitle for a fraction of a second.
@@ -533,6 +567,12 @@ def split_string_by_punctuations(s, *, split_thai_and_lao_sentences=True):
         if i in portuguese_or_spanish_dots:
             # "O Sr. Silva" and "p. ex. banana" stay in one line: a line break at the dot showed
             # "O Sr", "p" and "ex" alone as subtitles for a fraction of a second.
+            txt += char
+            continue
+
+        if i in russian_dots:
+            # "т. е. воду" stays in one line: a line break at each dot showed "т" and "е" alone as
+            # subtitles.
             txt += char
             continue
 
@@ -575,6 +615,17 @@ def split_string_by_punctuations(s, *, split_thai_and_lao_sentences=True):
             # word after the abbreviation means the sentence has not ended, and a line
             # break there showed "The U.S" alone as a subtitle.
             txt += char
+            continue
+
+        if (
+            char == "."
+            and _ABBREVIATION_SUFFIX.match(s, i + 1)
+            and _ABBREVIATION_BEFORE_LOWERCASE.search(txt)
+        ):
+            # A line break in "The U.S.-based company" showed "The U.S" and "-based company". The
+            # mark after the stop is added here too: an apostrophe there opens no quotation.
+            txt += s[i : i + 2]
+            skip_until = i + 2
             continue
 
         if char in (":", "：") and previous_char.isdigit() and next_char.isdigit():

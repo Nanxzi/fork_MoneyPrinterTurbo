@@ -809,6 +809,11 @@ def generate_subtitle(task_id, params, video_script, sub_maker, audio_file):
         logger.info("subtitle provider is empty, skip subtitle generation")
         return ""
 
+    if sub_maker is not None and voice.is_no_voice(getattr(params, "voice_name", "")):
+        # The narration is a silent placeholder, so Whisper has nothing to
+        # transcribe. The captions follow the timeline estimated for the script.
+        subtitle_provider = "edge"
+
     if sub_maker is None and subtitle_provider != "whisper":
         # 自定义音频不会经过 TTS，因此没有 Edge/Azure 等 TTS 返回的
         # sub_maker 时间轴。只有 Whisper 可以直接从音频文件转写字幕；
@@ -1281,7 +1286,8 @@ def generate_final_videos(
     # Matching preserves keyword order; batch allocation varies each keyword's candidates.
     if params.match_materials_to_script:
         video_concat_mode = VideoConcatMode.sequential
-    elif params.video_count == 1:
+    elif params.video_count == 1 or allocate_batch_materials:
+        # The allocator can rotate unused sources without shuffling a sequential batch.
         video_concat_mode = params.video_concat_mode
     else:
         video_concat_mode = VideoConcatMode.random
